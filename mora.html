@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>剪刀 • 石頭 • 布 終極對決：十界神域</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            rock: '#f43f5e',
+                            paper: '#3b82f6',
+                            scissors: '#eab308',
+                            lizard: '#10b981',
+                            spock: '#a855f7'
+                        }
+                    },
+                    animation: {
+                        'shake-left': 'shakeLeft 0.5s ease-in-out infinite',
+                        'shake-right': 'shakeRight 0.5s ease-in-out infinite',
+                        'bounce-short': 'bounceShort 0.4s ease',
+                        'pulse-glow': 'pulseGlow 2s infinite',
+                        'screen-shake': 'screenShake 0.3s ease-in-out',
+                    },
+                    keyframes: {
+                        shakeLeft: {
+                            '0%, 100%': { transform: 'rotate(0deg) translateY(0)' },
+                            '50%': { transform: 'rotate(-25deg) translateY(-15px)' },
+                        },
+                        shakeRight: {
+                            '0%, 100%': { transform: 'rotate(0deg) translateY(0)' },
+                            '50%': { transform: 'rotate(25deg) translateY(-15px)' },
+                        },
+                        bounceShort: {
+                            '0%, 100%': { transform: 'scale(1)' },
+                            '50%': { transform: 'scale(1.25)' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { opacity: '0.6', filter: 'drop-shadow(0 0 15px rgba(59, 130, 246, 0.5))' },
+                            '50%': { opacity: '1', filter: 'drop-shadow(0 0 25px rgba(168, 85, 247, 0.8))' },
+                        },
+                        screenShake: {
+                            '0%, 100%': { transform: 'translate(0, 0)' },
+                            '25%': { transform: 'translate(-6px, 6px)' },
+                            '50%': { transform: 'translate(6px, -6px)' },
+                            '75%': { transform: 'translate(-4px, -4px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: manipulation;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .choice-btn {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .choice-btn:hover:not(:disabled) {
+            transform: translateY(-6px) scale(1.05);
+        }
+        .choice-btn:active:not(:disabled) {
+            transform: translateY(2px) scale(0.95);
+        }
+        .banned-choice {
+            opacity: 0.35 !important;
+            pointer-events: none !important;
+            filter: grayscale(100%);
+            position: relative;
+        }
+        .banned-choice::after {
+            content: "\f023";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            color: #ef4444;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+        }
+        canvas#particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .hp-bar-fill {
+            transition: width 0.4s ease-out, background-color 0.4s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden select-none" id="mainBody">
+
+    <!-- Canvas for particle background and fireworks -->
+    <canvas id="particleCanvas"></canvas>
+
+    <header class="w-full max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3 z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 via-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
+                <i class="fa-solid font-black fa-hand-scissors text-xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-black tracking-wider bg-gradient-to-r from-amber-400 via-rose-400 to-indigo-400 bg-clip-text text-transparent">
+                    剪刀石頭布：十界神域
+                </h1>
+                <p class="text-[10px] md:text-xs text-slate-400">RPS Ultimate: Ten Realms Progression</p>
+            </div>
+        </div>
+
+        <!-- Controls Header Bar -->
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- Currency Display Bar -->
+            <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 border border-amber-500/30 text-xs font-bold">
+                <div class="flex items-center gap-1 text-amber-400" title="金幣 (關卡勝場獲得)">
+                    <i class="fa-solid fa-coins"></i>
+                    <span id="coinsDisplay">0</span>
+                </div>
+                <div class="w-px h-3 bg-slate-700"></div>
+                <div class="flex items-center gap-1 text-rose-400" title="玫瑰花 (通關獲得)">
+                    <i class="fa-solid fa-rose"></i>
+                    <span id="rosesDisplay">0</span>
+                </div>
+            </div>
+
+            <!-- Map Stepper Select Button -->
+            <button id="openMapModalBtn" class="glass-panel hover:bg-slate-800 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 border border-indigo-500/40 text-indigo-300 transition-colors">
+                <i class="fa-solid fa-map-location-dot text-indigo-400"></i>
+                <span>關卡地圖</span>
+            </button>
+
+            <!-- Relics / Talent Perks View Button -->
+            <button id="openRelicsModalBtn" class="glass-panel hover:bg-slate-800 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 border border-amber-500/40 text-amber-300 transition-colors relative">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                <span>闖關天賦</span>
+                <span id="relicCountBadge" class="ml-1 px-1.5 py-0.2 text-[10px] bg-amber-500 text-slate-950 rounded-full font-black">0</span>
+            </button>
+
+            <!-- Shop Button -->
+            <button id="openShopModalBtn" class="glass-panel hover:bg-slate-800 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 border border-emerald-500/40 text-emerald-300 transition-colors">
+                <i class="fa-solid fa-store text-emerald-400"></i>
+                <span class="hidden sm:inline">道具商城</span>
+            </button>
+
+            <!-- Avatar Switcher -->
+            <button id="openAvatarModalBtn" class="glass-panel hover:bg-slate-800 text-xs px-2.5 py-2 rounded-xl border border-slate-700 text-slate-300 transition-colors" title="切換頭像">
+                <i class="fa-solid fa-user-gear text-amber-400"></i>
+            </button>
+
+            <!-- Sound Toggle -->
+            <button id="soundToggleBtn" class="glass-panel hover:bg-slate-800 p-2 rounded-xl border border-slate-700 text-slate-300 transition-colors" title="音效切換">
+                <i id="soundIcon" class="fa-solid fa-volume-high text-emerald-400"></i>
+            </button>
+
+            <!-- Reset Stats -->
+            <button id="resetStatsBtn" class="glass-panel hover:bg-rose-950/40 hover:text-rose-400 p-2 rounded-xl border border-slate-700 text-slate-400 transition-colors" title="重置成績">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="w-full max-w-5xl mx-auto px-4 py-2 flex-grow flex flex-col justify-center items-center gap-4 z-10">
+        
+        <!-- Stage Level Banner -->
+        <div class="w-full glass-panel rounded-2xl p-3 md:p-4 flex flex-wrap justify-between items-center border border-indigo-500/30 bg-indigo-950/20 shadow-lg gap-2">
+            <div class="flex items-center gap-3">
+                <span id="stageBadge" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 font-black text-xs md:text-sm text-white shadow">
+                    STAGE 1 / 10
+                </span>
+                <div>
+                    <h2 id="stageTitle" class="text-sm md:text-base font-bold text-slate-100">第一章：綠野小徑 - 樹精精靈</h2>
+                    <p id="stageDesc" class="text-[10px] md:text-xs text-slate-400">目標：玩家率先擊敗守門 BOSS 的 5 點血量即可通關！</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3 text-xs font-semibold">
+                <!-- Boss Passive Trait Badge -->
+                <div id="stageTraitBadge" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span id="stageTraitText">BOSS 被動：標準對決</span>
+                </div>
+                <div class="hidden sm:flex flex-col items-end">
+                    <span class="text-slate-400 text-[10px]">生涯戰績</span>
+                    <span class="text-slate-200"><span id="totalWinsText" class="text-emerald-400 font-bold">0</span> 勝 / <span id="totalLossesText" class="text-rose-400 font-bold">0</span> 敗</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Boss & Player Health Bar Dashboard -->
+        <div class="w-full glass-panel rounded-2xl p-4 md:p-5 shadow-2xl relative overflow-hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                
+                <!-- Left: Player Health & Active Perk Bar -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs font-bold">
+                        <div class="flex items-center gap-2 text-blue-300">
+                            <i id="playerAvatarIcon" class="fa-solid fa-user-ninja text-blue-400"></i>
+                            <span id="playerAvatarName">熱血勇者</span>
+                        </div>
+                        <span class="text-slate-400">血量: <strong id="playerHpText" class="text-emerald-400">5 / 5</strong></span>
+                    </div>
+                    <!-- Player Health Bar -->
+                    <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-blue-500/30 p-0.5">
+                        <div id="playerHpBar" class="hp-bar-fill h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full w-full"></div>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] text-slate-400 mt-0.5">
+                        <span>連勝: <strong id="currentStreak" class="text-amber-400 font-bold">0</strong> (最高: <span id="maxStreak">0</span>)</span>
+                        <span>連敗: <strong id="consecutiveLossesText" class="text-rose-400 font-bold">0/3</strong></span>
+                    </div>
+                </div>
+
+                <!-- Right: Boss Health & Shield Bar -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs font-bold">
+                        <div class="flex items-center gap-2 text-rose-300">
+                            <i id="bossAvatarIcon" class="fa-solid fa-tree text-emerald-400"></i>
+                            <span id="bossAvatarName">樹精精靈</span>
+                            <!-- Shield Indicator -->
+                            <span id="bossShieldBadge" class="hidden px-2 py-0.5 bg-blue-600/40 border border-blue-400 text-blue-300 rounded-full text-[10px] items-center gap-1">
+                                <i class="fa-solid fa-shield"></i> 護盾存活
+                            </span>
+                        </div>
+                        <span class="text-slate-400">BOSS 血量: <strong id="bossHpText" class="text-rose-400">5 / 5</strong></span>
+                    </div>
+                    <!-- Boss Health Bar -->
+                    <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-rose-500/30 p-0.5">
+                        <div id="bossHpBar" class="hp-bar-fill h-full bg-gradient-to-r from-rose-500 to-amber-500 rounded-full w-full"></div>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] text-slate-400 mt-0.5">
+                        <span id="bossPhaseText" class="text-purple-300 font-bold">階段: Phase 1 (標準)</span>
+                        <span>AI 難度: <strong id="aiDifficultyLabel" class="text-slate-300">標準</strong></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Battle Arena Container -->
+        <div class="w-full glass-panel rounded-3xl p-5 md:p-8 flex flex-col items-center justify-between min-h-[300px] md:min-h-[360px] relative overflow-hidden border border-slate-700/50">
+            
+            <!-- Dynamic Result Banner Overlay -->
+            <div id="resultBanner" class="absolute top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full font-black text-sm md:text-xl shadow-xl transition-all duration-300 scale-0 opacity-0 z-30 flex items-center gap-2">
+                <!-- Injected via JS -->
+            </div>
+
+            <!-- Countdown Overlay -->
+            <div id="countdownOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm z-20 opacity-0 pointer-events-none transition-opacity">
+                <span id="countdownText" class="text-7xl md:text-9xl font-black bg-gradient-to-r from-amber-400 to-rose-500 bg-clip-text text-transparent animate-bounce">
+                    3
+                </span>
+            </div>
+
+            <!-- Round Timer Display -->
+            <div id="roundTimerBox" class="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-rose-950/90 border border-rose-500/60 text-rose-300 font-mono font-bold text-xs hidden items-center gap-1.5 animate-pulse z-20 shadow-lg">
+                <i class="fa-solid fa-stopwatch"></i>
+                <span>剩餘反應時間: <strong id="roundTimerCount" class="text-sm text-rose-400">3.0</strong>s</span>
+            </div>
+
+            <!-- Stage: Player Hand vs Computer Hand -->
+            <div class="w-full flex-grow grid grid-cols-2 items-center justify-items-center relative my-2">
+
+                <!-- Left: Player Choice Visual -->
+                <div class="flex flex-col items-center gap-2">
+                    <div class="flex items-center gap-2 text-xs font-bold text-blue-300">
+                        <div id="playerStageAvatarIconBox" class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-sm shadow">
+                            <i id="playerStageAvatarIcon" class="fa-solid fa-user-ninja"></i>
+                        </div>
+                        <span id="playerStageAvatarTitle">熱血勇者</span>
+                    </div>
+                    <div id="playerHandBox" class="w-28 h-28 md:w-36 md:h-36 rounded-2xl bg-slate-800/90 border-2 border-blue-500/40 flex items-center justify-center text-5xl md:text-6xl shadow-xl shadow-blue-500/10 transition-all duration-300">
+                        <i id="playerHandIcon" class="fa-solid fa-hand-back-fist text-blue-400"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-400">玩家出拳</span>
+                </div>
+
+                <!-- VS Badge -->
+                <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 md:w-14 md:h-14 rounded-full bg-slate-800/90 border border-slate-700 flex items-center justify-center text-xs md:text-sm font-black text-slate-400 z-10 shadow-2xl">
+                    VS
+                </div>
+
+                <!-- Right: Boss Choice Visual -->
+                <div class="flex flex-col items-center gap-2">
+                    <div class="flex items-center gap-2 text-xs font-bold text-rose-300">
+                        <div id="bossStageAvatarIconBox" class="w-7 h-7 rounded-full bg-gradient-to-tr from-rose-600 to-purple-600 flex items-center justify-center text-white text-sm shadow">
+                            <i id="bossStageAvatarIcon" class="fa-solid fa-tree"></i>
+                        </div>
+                        <span id="bossStageAvatarTitle">樹精精靈</span>
+                    </div>
+                    <div id="computerHandBox" class="w-28 h-28 md:w-36 md:h-36 rounded-full bg-slate-800/90 border-2 border-rose-500/40 flex items-center justify-center text-5xl md:text-6xl shadow-xl shadow-rose-500/10 transition-all duration-300">
+                        <i id="computerHandIcon" class="fa-solid fa-hand-back-fist text-rose-400"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-400">關主出拳</span>
+                </div>
+            </div>
+
+            <!-- Subtitle Message / Intention Tip -->
+            <div id="statusMsg" class="text-xs md:text-sm font-medium text-slate-300 text-center tracking-wide min-h-[24px]">
+                請點擊下方按鈕出拳！
+            </div>
+        </div>
+
+        <!-- Choice Buttons Deck -->
+        <div class="w-full max-w-4xl flex flex-col items-center gap-3">
+            <div class="flex justify-between items-center w-full px-2">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">選擇你的招式</span>
+                <span id="rerollChoiceBox" class="hidden text-xs text-amber-400 font-bold cursor-pointer hover:underline">
+                    <i class="fa-solid fa-rotate"></i> 命運重挑招式
+                </span>
+            </div>
+            
+            <!-- Choices Container (Allows Shuffling by Boss Skills) -->
+            <div id="choicesContainer" class="w-full flex flex-wrap justify-center items-center gap-3 md:gap-4 transition-all duration-300">
+                
+                <!-- Rock Button -->
+                <button data-choice="rock" class="choice-btn group flex-1 min-w-[85px] max-w-[130px] bg-slate-800/90 hover:bg-slate-800 border-2 border-rose-500/30 hover:border-rose-500 p-3 rounded-2xl flex flex-col items-center gap-2 shadow-lg shadow-rose-950/20">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-rose-500/10 flex items-center justify-center text-2xl md:text-3xl text-rose-400 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-hand-back-fist"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">石頭</span>
+                </button>
+
+                <!-- Paper Button -->
+                <button data-choice="paper" class="choice-btn group flex-1 min-w-[85px] max-w-[130px] bg-slate-800/90 hover:bg-slate-800 border-2 border-blue-500/30 hover:border-blue-500 p-3 rounded-2xl flex flex-col items-center gap-2 shadow-lg shadow-blue-950/20">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-blue-500/10 flex items-center justify-center text-2xl md:text-3xl text-blue-400 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-hand"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">布</span>
+                </button>
+
+                <!-- Scissors Button -->
+                <button data-choice="scissors" class="choice-btn group flex-1 min-w-[85px] max-w-[130px] bg-slate-800/90 hover:bg-slate-800 border-2 border-amber-500/30 hover:border-amber-500 p-3 rounded-2xl flex flex-col items-center gap-2 shadow-lg shadow-amber-950/20">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-amber-500/10 flex items-center justify-center text-2xl md:text-3xl text-amber-400 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-hand-scissors"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">剪刀</span>
+                </button>
+
+                <!-- Extended Mode: Lizard -->
+                <button data-choice="lizard" class="choice-btn extended-choice hidden group flex-1 min-w-[85px] max-w-[130px] bg-slate-800/90 hover:bg-slate-800 border-2 border-emerald-500/30 hover:border-emerald-500 p-3 rounded-2xl flex-col items-center gap-2 shadow-lg shadow-emerald-950/20">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-emerald-500/10 flex items-center justify-center text-2xl md:text-3xl text-emerald-400 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-hand-lizard"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">蜥蜴</span>
+                </button>
+
+                <!-- Extended Mode: Spock -->
+                <button data-choice="spock" class="choice-btn extended-choice hidden group flex-1 min-w-[85px] max-w-[130px] bg-slate-800/90 hover:bg-slate-800 border-2 border-purple-500/30 hover:border-purple-500 p-3 rounded-2xl flex-col items-center gap-2 shadow-lg shadow-purple-950/20">
+                    <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-purple-500/10 flex items-center justify-center text-2xl md:text-3xl text-purple-400 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-hand-spock"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">斯波克</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Roguelike Perk Selection (闖關天賦三選一) -->
+    <div id="perkModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-lg z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 border-2 border-amber-500/60 shadow-2xl relative flex flex-col items-center text-center gap-5">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center text-3xl text-slate-950 shadow-xl shadow-amber-500/30">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-amber-400">STAGE CLEAR REWARD</span>
+                <h2 class="text-2xl font-black text-slate-100 my-1">選擇一項闖關天賦 (Relic)</h2>
+                <p class="text-xs text-slate-400">強大的天賦能幫助你克服後面更艱難的神域守護者！</p>
+            </div>
+
+            <!-- 3 Perk Options Container -->
+            <div id="perkOptionsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+                <!-- Injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Stage Map & Stepper Selector Modal -->
+    <div id="mapModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-lg z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-3xl rounded-3xl p-6 border border-indigo-500/50 shadow-2xl relative flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700/60 pb-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                        <i class="fa-solid fa-map-location-dot text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black text-slate-100">十界神域闖關地圖</h2>
+                        <p class="text-xs text-slate-400">檢視各關卡守護者特性與解鎖進度</p>
+                    </div>
+                </div>
+                <button id="closeMapModalBtn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Map Stage List -->
+            <div id="mapStageList" class="space-y-3">
+                <!-- Injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Relics & Talent Perks View Modal -->
+    <div id="relicsModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-amber-500/50 shadow-2xl relative flex flex-col gap-4">
+            <div class="flex justify-between items-center border-b border-slate-700/60 pb-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                        <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black text-slate-100">已獲取的闖關天賦</h2>
+                        <p class="text-xs text-slate-400">本局累積的增益效果</p>
+                    </div>
+                </div>
+                <button id="closeRelicsModalBtn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="activeRelicsList" class="space-y-2 max-h-[60vh] overflow-y-auto">
+                <!-- Injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Avatar Selection Dialog -->
+    <div id="avatarModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-3xl rounded-3xl p-6 border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto relative">
+            <div class="flex justify-between items-center pb-4 mb-4 border-b border-slate-700/60">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                        <i class="fa-solid fa-users-gear text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black text-slate-100">更換對決角色</h2>
+                        <p class="text-xs text-slate-400">選擇玩家形象</p>
+                    </div>
+                </div>
+                <button id="closeAvatarModalBtn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-xs font-bold text-blue-400 uppercase tracking-wider mb-3">玩家角色形象</h3>
+                    <div id="playerAvatarGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-slate-700/60 flex justify-end">
+                <button id="saveAvatarBtn" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold px-6 py-2.5 rounded-xl shadow-lg transition-all">
+                    確定替換
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Stage Complete / Victory Modal -->
+    <div id="stageClearModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 border-2 border-amber-500/60 shadow-2xl text-center relative flex flex-col items-center gap-4">
+            <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-emerald-500 flex items-center justify-center text-4xl text-slate-950 shadow-xl shadow-amber-500/30 animate-bounce">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-amber-400">STAGE CLEAR!</span>
+                <h2 id="stageClearTitle" class="text-2xl font-black text-slate-100 my-1">擊敗守門 BOSS！</h2>
+                <p id="stageClearDesc" class="text-xs text-slate-300">獎勵 +100金幣、+2朵玫瑰花！即將選擇天賦秘寶！</p>
+            </div>
+            <button id="nextStageBtn" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-base rounded-2xl shadow-lg shadow-emerald-500/30 transition-all">
+                抽取天賦並進入下一關 <i class="fa-solid fa-circle-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal: Stage Defeat Modal -->
+    <div id="stageFailModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 border-2 border-rose-500/60 shadow-2xl text-center relative flex flex-col items-center gap-4">
+            <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-rose-600 to-purple-800 flex items-center justify-center text-4xl text-rose-200 shadow-xl shadow-rose-900/50">
+                <i class="fa-solid fa-skull"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-rose-400">STAGE FAILED</span>
+                <h2 id="stageFailTitle" class="text-2xl font-black text-slate-100 my-1">挑戰失敗...</h2>
+                <p id="stageFailDesc" class="text-xs text-slate-300">守門 BOSS 擊碎了你的意志！調整戰法重新再來！</p>
+            </div>
+            <button id="retryStageBtn" class="w-full py-3 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-black text-base rounded-2xl shadow-lg shadow-rose-600/30 transition-all">
+                重新挑戰本關 <i class="fa-solid fa-rotate-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- Modal: Confirm Reset Modal -->
+    <div id="confirmResetModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-sm rounded-3xl p-6 border border-rose-500/50 shadow-2xl text-center flex flex-col items-center gap-4">
+            <div class="w-14 h-14 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl border border-rose-500/40">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-slate-100">重置遊戲進度與天賦？</h3>
+                <p class="text-xs text-slate-400 mt-1">此動作將清空所有金幣、玫瑰花、天賦與生涯紀錄！</p>
+            </div>
+            <div class="flex items-center gap-3 w-full">
+                <button id="cancelResetBtn" class="flex-1 py-2.5 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl">取消</button>
+                <button id="confirmResetBtn" class="flex-1 py-2.5 bg-rose-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/30">確定重置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Penalty Lockout (連敗懲罰) -->
+    <div id="penaltyModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 border-2 border-rose-600 shadow-2xl text-center relative flex flex-col items-center gap-4">
+            <div class="w-20 h-20 rounded-full bg-rose-500/20 border-2 border-rose-500 flex items-center justify-center text-4xl text-rose-400 animate-pulse">
+                <i class="fa-solid fa-hourglass-half"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-rose-400">連輸三次受罰中</span>
+                <h2 class="text-2xl font-black text-slate-100 my-1">暫停比賽 15 分鐘</h2>
+                <p class="text-xs text-slate-300">冷卻時間結束前無法繼續出拳！</p>
+            </div>
+
+            <div class="bg-slate-900 border border-rose-500/50 px-6 py-3 rounded-2xl">
+                <div class="text-[10px] text-slate-400 uppercase font-bold">剩餘懲罰時間</div>
+                <div id="penaltyTimerText" class="text-3xl font-black font-mono text-rose-400 tracking-wider">15:00</div>
+            </div>
+
+            <div class="w-full flex flex-col gap-2 mt-2">
+                <button id="clearPenaltyWithCoinsBtn" class="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-coins"></i> 使用 100 金幣 立即解除
+                </button>
+                <button id="clearPenaltyWithRosesBtn" class="w-full py-2.5 bg-rose-500 hover:bg-rose-400 text-white font-black text-xs rounded-xl transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rose"></i> 使用 2 朵玫瑰花 立即解除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Shop -->
+    <div id="shopModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-emerald-500/50 shadow-2xl relative flex flex-col gap-5">
+            <div class="flex justify-between items-center border-b border-slate-700/60 pb-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                        <i class="fa-solid fa-store text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black text-slate-100">禮物道具商城</h2>
+                        <p class="text-xs text-slate-400">換取輔助道具與免罰機會</p>
+                    </div>
+                </div>
+                <button id="closeShopModalBtn" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="glass-panel p-3 rounded-2xl border border-slate-700 flex justify-between items-center">
+                    <div>
+                        <div class="text-xs font-bold text-slate-200">免費每日補給</div>
+                        <div class="text-[10px] text-slate-400">獲得 50 金幣</div>
+                    </div>
+                    <button id="claimDailyBonusBtn" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl">免費領取</button>
+                </div>
+                <div class="glass-panel p-3 rounded-2xl border border-slate-700 flex justify-between items-center">
+                    <div>
+                        <div class="text-xs font-bold text-slate-200">玫瑰花兌換</div>
+                        <div class="text-[10px] text-slate-400">100 金幣 換 1 朵玫瑰</div>
+                    </div>
+                    <button id="buyRoseWithCoinsBtn" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl">100 金幣</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w-full text-center py-3 text-xs text-slate-500 border-t border-slate-800 mt-4 z-10">
+        剪刀石頭布 • 十界神域 終極挑戰賽 &copy; 2026
+    </footer>
+
+    <script>
+        /* --- Audio Engine using Web Audio API --- */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playTone(freq, duration, type = 'sine', volume = 0.1) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+            playWin() {
+                if (!this.enabled) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => this.playTone(freq, 0.25, 'triangle', 0.15), idx * 100);
+                });
+            }
+            playLose() {
+                if (!this.enabled) return;
+                const notes = [400, 350, 300, 250];
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => this.playTone(freq, 0.2, 'sawtooth', 0.12), idx * 120);
+                });
+            }
+            playDraw() {
+                this.playTone(440, 0.15, 'sine', 0.1);
+                setTimeout(() => this.playTone(440, 0.25, 'sine', 0.1), 150);
+            }
+            playCountdown() {
+                this.playTone(600, 0.08, 'square', 0.08);
+            }
+            playClick() {
+                this.playTone(800, 0.05, 'sine', 0.05);
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        /* --- Constant Maps --- */
+        const CHOICE_NAMES = { rock: '石頭', paper: '布', scissors: '剪刀', lizard: '蜥蜴', spock: '斯波克' };
+        const CHOICE_ICONS = { 
+            rock: 'fa-hand-back-fist', 
+            paper: 'fa-hand', 
+            scissors: 'fa-hand-scissors', 
+            lizard: 'fa-hand-lizard', 
+            spock: 'fa-hand-spock' 
+        };
+        const CHOICE_COLORS = { 
+            rock: 'text-rose-400', 
+            paper: 'text-blue-400', 
+            scissors: 'text-amber-400', 
+            lizard: 'text-emerald-400', 
+            spock: 'text-purple-400' 
+        };
+
+        const RULES = {
+            rock: { beats: ['scissors', 'lizard'], verb: { scissors: '砸碎了', lizard: '壓扁了' } },
+            paper: { beats: ['rock', 'spock'], verb: { rock: '包覆了', spock: '否定了' } },
+            scissors: { beats: ['paper', 'lizard'], verb: { paper: '剪斷了', lizard: '斬首了' } },
+            lizard: { beats: ['spock', 'paper'], verb: { spock: '毒害了', paper: '吃掉了' } },
+            spock: { beats: ['scissors', 'rock'], verb: { scissors: '粉碎了', rock: '蒸發了' } }
+        };
+
+        /* --- Player Avatars --- */
+        const PLAYER_AVATARS = [
+            { id: 'hero', name: '熱血勇者', icon: 'fa-user-ninja', quote: '正義永遠必勝！', color: 'from-blue-600 to-indigo-600' },
+            { id: 'mage', name: '奧術法師', icon: 'fa-hat-wizard', quote: '看清命運的軌跡！', color: 'from-purple-600 to-pink-600' },
+            { id: 'cyber', name: '賽博黑客', icon: 'fa-laptop-code', quote: '數據早已算好一切。', color: 'from-cyan-500 to-blue-700' },
+            { id: 'cat', name: '萌寵聖貓', icon: 'fa-cat', quote: '喵～吃我一記喵喵拳！', color: 'from-amber-400 to-orange-600' },
+            { id: 'king', name: '傳奇王者', icon: 'fa-crown', quote: '榮耀歸於勝利者！', color: 'from-yellow-400 to-amber-600' }
+        ];
+
+        /* --- STREAMING_CHUNK:Defining 10 Realm Stages and Relics System... --- */
+        const ALL_PERKS_CATALOG = [
+            { id: 'aegis_shield', name: '聖光護盾', desc: '每關卡可免疫抵擋 1 次失敗傷害', icon: 'fa-shield-halved', color: 'text-blue-400' },
+            { id: 'quick_reflex', name: '迅捷反射', desc: '限時關卡計時器額外增加 +1.5 秒', icon: 'fa-bolt', color: 'text-amber-400' },
+            { id: 'double_strike', name: '雙倍暴擊', desc: '達到 2 連勝以上時，勝利直接扣除 BOSS 2 點血量', icon: 'fa-burst', color: 'text-rose-400' },
+            { id: 'fate_reroll', name: '命運重來', desc: '每關可免費重試 1 次出拳招式', icon: 'fa-rotate-left', color: 'text-purple-400' },
+            { id: 'gold_rush', name: '貪婪黃金', desc: '勝場獲得金幣獎勵提升 +100%', icon: 'fa-coins', color: 'text-yellow-400' }
+        ];
+
+        /* --- 10 Realm Stages Configuration --- */
+        const STAGES = [
+            {
+                id: 1,
+                title: '一階：綠野小徑 - 樹精精靈',
+                desc: '初學者試煉：標準對決，率先擊敗 BOSS 5 點血量即可突破！',
+                trait: '標準對決',
+                mechanic: 'standard',
+                bossHp: 5,
+                bossIcon: 'fa-tree',
+                bossName: '樹精精靈',
+                bossQuote: '森林的力量會守護我！',
+                aiDifficulty: 'normal',
+                hasShield: false,
+                isExtended: false
+            },
+            {
+                id: 2,
+                title: '二階：迷霧沼澤 - 影舞刺客',
+                desc: '障眼迷霧：刺客出拳全程遮蔽，玩家需擊倒其 5 點血量過關！',
+                trait: '障眼迷霧',
+                mechanic: 'fog',
+                bossHp: 5,
+                bossIcon: 'fa-user-ninja',
+                bossName: '影舞刺客',
+                bossQuote: '在迷霧中，你無法預測我的利刃！',
+                aiDifficulty: 'smart',
+                hasShield: false,
+                isExtended: false
+            },
+            {
+                id: 3,
+                title: '三階：狂暴火山 - 炎魔領主',
+                desc: '極限限時：每回合僅 3 秒極速反應，擊敗 5 點血量突破！',
+                trait: '極速倒數 (3s)',
+                mechanic: 'timer',
+                bossHp: 5,
+                bossIcon: 'fa-fire',
+                bossName: '炎魔領主',
+                bossQuote: '在灼熱的火焰中化為灰燼吧！',
+                aiDifficulty: 'smart',
+                hasShield: false,
+                isExtended: false
+            },
+            {
+                id: 4,
+                title: '四階：鏡像城堡 - 雙生魔鏡',
+                desc: '逆轉克制 + 心智打亂：勝負規則顛覆，且每回合打亂按鈕位置！',
+                trait: '勝負逆轉 + 按鈕打亂',
+                mechanic: 'reverse_shuffle',
+                bossHp: 6,
+                bossIcon: 'fa-mask',
+                bossName: '雙生魔鏡',
+                bossQuote: '真實即是虛幻，勝利即是毀滅！',
+                aiDifficulty: 'smart',
+                hasShield: false,
+                isExtended: false
+            },
+            {
+                id: 5,
+                title: '五階：封印祭壇 - 咒縛邪靈',
+                desc: '招式封印 + 鋼鐵護盾：每回合封印一招，且 BOSS 帶有 1 層護盾！',
+                trait: '招式封印 + 護盾保護',
+                mechanic: 'seal_shield',
+                bossHp: 6,
+                bossIcon: 'fa-spaghetti-monster-flying',
+                bossName: '咒縛邪靈',
+                bossQuote: '束縛你的手腳，看你如何反抗！',
+                aiDifficulty: 'smart',
+                hasShield: true,
+                isExtended: false
+            },
+            {
+                id: 6,
+                title: '六階：虛空深淵 - 混沌神尊',
+                desc: '五行陣法：解鎖 5 擇 1 (RPSLS) 模式，擊倒 7 點血量！',
+                trait: 'RPSLS 5擇1 戰術',
+                mechanic: 'extended_smart',
+                bossHp: 7,
+                bossIcon: 'fa-ghost',
+                bossName: '混沌神尊',
+                bossQuote: '你的選擇只是無謂的掙扎！',
+                aiDifficulty: 'boss',
+                hasShield: false,
+                isExtended: true
+            },
+            {
+                id: 7,
+                title: '七階：時空長廊 - 時空守衛',
+                desc: '時空扭曲：僅 1.5 秒反應時間 + 克制逆轉！考驗極限神經！',
+                trait: '超極速 (1.5s) + 逆轉',
+                mechanic: 'super_timer_reverse',
+                bossHp: 7,
+                bossIcon: 'fa-hourglass-start',
+                bossName: '時空守衛',
+                bossQuote: '時間掌控在我的手中！',
+                aiDifficulty: 'boss',
+                hasShield: false,
+                isExtended: false
+            },
+            {
+                id: 8,
+                title: '八階：混沌深海 - 巨浪海靈',
+                desc: '護盾保護 + 招式打亂：帶有 1 層護盾且每回合亂序按鈕！',
+                trait: '護盾 + 按鈕洗牌 + RPSLS',
+                mechanic: 'shield_shuffle_extended',
+                bossHp: 8,
+                bossIcon: 'fa-water',
+                bossName: '巨浪海靈',
+                bossQuote: '怒浪將吞噬一切妄想！',
+                aiDifficulty: 'boss',
+                hasShield: true,
+                isExtended: true
+            },
+            {
+                id: 9,
+                title: '九階：諸神黃昏 - 狂暴星界神',
+                desc: '狂暴打擊：BOSS 獲勝有機率觸發雙倍傷害打擊！',
+                trait: '狂暴雙倍打擊 + 5擇1',
+                mechanic: 'boss_rage',
+                bossHp: 8,
+                bossIcon: 'fa-sun',
+                bossName: '狂暴星界神',
+                bossQuote: '我是諸星之主，勝利即是必然！',
+                aiDifficulty: 'boss',
+                hasShield: false,
+                isExtended: true
+            },
+            {
+                id: 10,
+                title: '十階：全知殿堂 - 終極主宰 (多階段 BOSS)',
+                desc: '終極三階段 BOSS：隨血量下降變相！Phase 1 標準, Phase 2 逆轉, Phase 3 狂暴五行混亂！',
+                trait: '三階段變型 + 護盾 + 狂暴',
+                mechanic: 'ultimate_boss',
+                bossHp: 10,
+                bossIcon: 'fa-eye',
+                bossName: '終極主宰',
+                bossQuote: '凡人，臣服於全知的神威之下吧！',
+                aiDifficulty: 'boss',
+                hasShield: true,
+                isExtended: true
+            }
+        ];
+
+        /* --- STREAMING_CHUNK:Managing Local Persistence & Core Variables... --- */
+        let coins = parseInt(localStorage.getItem('rps_coins') || '50');
+        let roses = parseInt(localStorage.getItem('rps_roses') || '0');
+        let totalWins = parseInt(localStorage.getItem('rps_totalWins') || '0');
+        let totalLosses = parseInt(localStorage.getItem('rps_totalLosses') || '0');
+        let currentStreak = parseInt(localStorage.getItem('rps_currentStreak') || '0');
+        let maxStreak = parseInt(localStorage.getItem('rps_maxStreak') || '0');
+        let consecutiveLosses = parseInt(localStorage.getItem('rps_consecutiveLosses') || '0');
+        let penaltyEndTime = parseInt(localStorage.getItem('rps_penaltyEndTime') || '0');
+
+        let selectedPlayerAvatarIdx = 0;
+        let currentStageIndex = 0;
+        let playerHp = 5;
+        let playerMaxHp = 5;
+        let bossHp = 5;
+        let bossMaxHp = 5;
+        let bossHasShield = false;
+
+        let activeRelics = [];
+        let aegisShieldUsedThisStage = false;
+
+        let isBattling = false;
+        let bannedChoice = null;
+        let roundTimerInterval = null;
+        let roundTimeRemaining = 3.0;
+        let penaltyTimerInterval = null;
+        let playerHistory = [];
+        let aiDifficulty = 'normal';
+        let isExtendedMode = false;
+
+        function saveCurrencies() {
+            localStorage.setItem('rps_coins', coins.toString());
+            localStorage.setItem('rps_roses', roses.toString());
+            localStorage.setItem('rps_totalWins', totalWins.toString());
+            localStorage.setItem('rps_totalLosses', totalLosses.toString());
+            localStorage.setItem('rps_currentStreak', currentStreak.toString());
+            localStorage.setItem('rps_maxStreak', maxStreak.toString());
+            localStorage.setItem('rps_consecutiveLosses', consecutiveLosses.toString());
+            localStorage.setItem('rps_penaltyEndTime', penaltyEndTime.toString());
+            updateCurrencyUI();
+        }
+
+        function updateCurrencyUI() {
+            document.getElementById('coinsDisplay').textContent = coins;
+            document.getElementById('rosesDisplay').textContent = roses;
+            document.getElementById('consecutiveLossesText').textContent = `${consecutiveLosses}/3`;
+            document.getElementById('relicCountBadge').textContent = activeRelics.length;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-600/90 border-emerald-400' :
+                            type === 'error' ? 'bg-rose-600/90 border-rose-400' :
+                            'bg-slate-800/90 border-slate-600';
+
+            toast.className = `glass-panel px-4 py-2.5 rounded-2xl border text-xs md:text-sm font-bold text-white shadow-xl transition-all duration-300 transform translate-y-[-10px] opacity-0 flex items-center gap-2 ${bgClass}`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-amber-300"></i> <span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => toast.classList.remove('translate-y-[-10px]', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /* --- STREAMING_CHUNK:Loading Stage Level and Configuring AI Difficulty... --- */
+        function loadStage(stageIdx) {
+            currentStageIndex = stageIdx;
+            const stage = STAGES[stageIdx];
+
+            playerMaxHp = 5;
+            playerHp = playerMaxHp;
+            bossMaxHp = stage.bossHp;
+            bossHp = bossMaxHp;
+            bossHasShield = stage.hasShield;
+
+            aiDifficulty = stage.aiDifficulty;
+            isExtendedMode = stage.isExtended;
+            aegisShieldUsedThisStage = false;
+
+            document.getElementById('stageBadge').textContent = `STAGE ${stage.id} / ${STAGES.length}`;
+            document.getElementById('stageTitle').textContent = stage.title;
+            document.getElementById('stageDesc').textContent = stage.desc;
+            document.getElementById('stageTraitText').textContent = `BOSS 特性：${stage.trait}`;
+
+            document.getElementById('bossAvatarName').textContent = stage.bossName;
+            document.getElementById('bossAvatarIcon').className = `fa-solid ${stage.bossIcon} text-rose-400`;
+            document.getElementById('bossStageAvatarTitle').textContent = stage.bossName;
+            document.getElementById('bossStageAvatarIcon').className = `fa-solid ${stage.bossIcon}`;
+
+            document.getElementById('aiDifficultyLabel').textContent = aiDifficulty === 'normal' ? '標準' : aiDifficulty === 'smart' ? '戰術家' : '魔王';
+
+            // Toggle 5-choice RPSLS choices
+            const extendedBtns = document.querySelectorAll('.extended-choice');
+            extendedBtns.forEach(btn => {
+                if (isExtendedMode) {
+                    btn.classList.remove('hidden');
+                    btn.classList.add('flex');
+                } else {
+                    btn.classList.add('hidden');
+                    btn.classList.remove('flex');
+                }
+            });
+
+            updateScoresUI();
+            updateCurrencyUI();
+            checkPenaltyState();
+            applySelectedAvatars();
+            resetRoundVisuals();
+
+            prepareStageRoundMechanics();
+        }
+
+        function prepareStageRoundMechanics() {
+            const currentMechanic = STAGES[currentStageIndex].mechanic;
+            const roundTimerBox = document.getElementById('roundTimerBox');
+            const statusMsg = document.getElementById('statusMsg');
+
+            // Clear choice seals
+            bannedChoice = null;
+            document.querySelectorAll('.choice-btn').forEach(btn => btn.classList.remove('banned-choice'));
+
+            // Check choice shuffling mechanics
+            if (currentMechanic.includes('shuffle')) {
+                shuffleChoiceButtons();
+            }
+
+            // Seal mechanic
+            if (currentMechanic.includes('seal')) {
+                const choices = isExtendedMode ? ['rock', 'paper', 'scissors', 'lizard', 'spock'] : ['rock', 'paper', 'scissors'];
+                bannedChoice = choices[Math.floor(Math.random() * choices.length)];
+                const bannedBtn = document.querySelector(`.choice-btn[data-choice="${bannedChoice}"]`);
+                if (bannedBtn) bannedBtn.classList.add('banned-choice');
+                if (statusMsg) statusMsg.textContent = `⚠️ 邪靈封印了【${CHOICE_NAMES[bannedChoice]}】！本回合禁止選擇！`;
+            } else {
+                if (statusMsg) statusMsg.textContent = '請點擊下方按鈕出拳！';
+            }
+
+            // Timer mechanic
+            if (currentMechanic.includes('timer')) {
+                roundTimerBox.classList.remove('hidden');
+                roundTimerBox.classList.add('flex');
+                
+                let baseSecs = currentMechanic.includes('super_timer') ? 1.5 : 3.0;
+                if (hasRelic('quick_reflex')) baseSecs += 1.5;
+                startRoundTimer(baseSecs);
+            } else {
+                roundTimerBox.classList.add('hidden');
+                roundTimerBox.classList.remove('flex');
+                if (roundTimerInterval) clearInterval(roundTimerInterval);
+            }
+        }
+
+        function shuffleChoiceButtons() {
+            const container = document.getElementById('choicesContainer');
+            if (!container) return;
+            const buttons = Array.from(container.children);
+            buttons.sort(() => Math.random() - 0.5);
+            buttons.forEach(btn => container.appendChild(btn));
+        }
+
+        function startRoundTimer(seconds) {
+            if (roundTimerInterval) clearInterval(roundTimerInterval);
+            roundTimeRemaining = seconds;
+            const timerEl = document.getElementById('roundTimerCount');
+            if (timerEl) timerEl.textContent = roundTimeRemaining.toFixed(1);
+
+            roundTimerInterval = setInterval(() => {
+                roundTimeRemaining -= 0.1;
+                if (timerEl) timerEl.textContent = Math.max(0, roundTimeRemaining).toFixed(1);
+
+                if (roundTimeRemaining <= 0) {
+                    clearInterval(roundTimerInterval);
+                    if (!isBattling) handleTimeoutLoss();
+                }
+            }, 100);
+        }
+
+        function handleTimeoutLoss() {
+            if (isBattling) return;
+            isBattling = true;
+            audio.playLose();
+            
+            playerHp--;
+            totalLosses++;
+            currentStreak = 0;
+            consecutiveLosses++;
+
+            const resultBanner = document.getElementById('resultBanner');
+            resultBanner.className = 'absolute top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full font-black text-sm md:text-xl shadow-xl transition-all duration-300 scale-100 opacity-100 bg-rose-600 text-white';
+            resultBanner.innerHTML = `<i class="fa-solid fa-stopwatch"></i> 時間到！出拳超時扣除 1 點血量！`;
+
+            updateScoresUI();
+            saveCurrencies();
+
+            setTimeout(() => {
+                isBattling = false;
+                if (playerHp <= 0) {
+                    showStageFailModal();
+                } else {
+                    prepareStageRoundMechanics();
+                }
+            }, 1200);
+        }
+
+        /* --- STREAMING_CHUNK:AI Smart Decision & Battle Resolution Rules... --- */
+        function getComputerChoice(playerChoice) {
+            const choices = isExtendedMode ? ['rock', 'paper', 'scissors', 'lizard', 'spock'] : ['rock', 'paper', 'scissors'];
+
+            if (aiDifficulty === 'normal') {
+                return choices[Math.floor(Math.random() * choices.length)];
+            }
+
+            if (aiDifficulty === 'smart' || aiDifficulty === 'boss') {
+                if (playerHistory.length < 2) return choices[Math.floor(Math.random() * choices.length)];
+
+                const counts = {};
+                playerHistory.forEach(c => counts[c] = (counts[c] || 0) + 1);
+                let mostFrequent = choices[0];
+                choices.forEach(c => {
+                    if ((counts[c] || 0) > (counts[mostFrequent] || 0)) mostFrequent = c;
+                });
+
+                const counters = choices.filter(c => RULES[c].beats.includes(mostFrequent));
+                if (Math.random() < (aiDifficulty === 'boss' ? 0.75 : 0.55)) {
+                    return counters[Math.floor(Math.random() * counters.length)];
+                }
+            }
+
+            return choices[Math.floor(Math.random() * choices.length)];
+        }
+
+        function evaluateRound(player, computer) {
+            const currentMechanic = STAGES[currentStageIndex].mechanic;
+
+            if (player === computer) {
+                return { outcome: 'draw', reason: `雙方皆出 ${CHOICE_NAMES[player]}，平手！` };
+            }
+
+            let isStandardWin = RULES[player].beats.includes(computer);
+
+            let isReverse = currentMechanic.includes('reverse') || (currentMechanic === 'ultimate_boss' && bossHp <= 7 && bossHp > 3);
+            if (isReverse) isStandardWin = !isStandardWin;
+
+            if (isStandardWin) {
+                const verb = RULES[player].verb[computer] || '擊敗了';
+                const reasonMsg = isReverse ? 
+                    `【逆轉克制】${CHOICE_NAMES[player]} 反向克制 ${CHOICE_NAMES[computer]}！` : 
+                    `${CHOICE_NAMES[player]} ${verb} ${CHOICE_NAMES[computer]}`;
+                return { outcome: 'win', reason: reasonMsg };
+            } else {
+                const verb = RULES[computer].verb[player] || '擊敗了';
+                const reasonMsg = isReverse ? 
+                    `【逆轉克制】${CHOICE_NAMES[player]} 被反向壓制！` : 
+                    `${CHOICE_NAMES[computer]} ${verb} ${CHOICE_NAMES[player]}`;
+                return { outcome: 'lose', reason: reasonMsg };
+            }
+        }
+
+        /* --- STREAMING_CHUNK:Executing Battle Sequence and Handling Round Animation... --- */
+        function playRound(playerChoice) {
+            if (isBattling) return;
+            if (bannedChoice && playerChoice === bannedChoice) return;
+            if (checkPenaltyState()) return;
+
+            if (roundTimerInterval) clearInterval(roundTimerInterval);
+            isBattling = true;
+
+            playerHistory.push(playerChoice);
+
+            const overlay = document.getElementById('countdownOverlay');
+            const cdText = document.getElementById('countdownText');
+            const pHandBox = document.getElementById('playerHandBox');
+            const cHandBox = document.getElementById('computerHandBox');
+            const pHandIcon = document.getElementById('playerHandIcon');
+            const cHandIcon = document.getElementById('computerHandIcon');
+
+            pHandIcon.className = 'fa-solid fa-hand-back-fist text-blue-400';
+            cHandIcon.className = 'fa-solid fa-hand-back-fist text-rose-400';
+
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+            pHandBox.classList.add('animate-shake-left');
+            cHandBox.classList.add('animate-shake-right');
+
+            let count = 3;
+            cdText.textContent = count;
+            audio.playCountdown();
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    cdText.textContent = count;
+                    audio.playCountdown();
+                } else {
+                    clearInterval(timer);
+                    overlay.classList.add('opacity-0', 'pointer-events-none');
+                    pHandBox.classList.remove('animate-shake-left');
+                    cHandBox.classList.remove('animate-shake-right');
+
+                    const computerChoice = getComputerChoice(playerChoice);
+
+                    pHandIcon.className = `fa-solid ${CHOICE_ICONS[playerChoice]} ${CHOICE_COLORS[playerChoice]}`;
+                    
+                    const isFog = STAGES[currentStageIndex].mechanic === 'fog';
+                    if (isFog) {
+                        cHandIcon.className = `fa-solid fa-circle-question text-indigo-400 animate-pulse`;
+                    } else {
+                        cHandIcon.className = `fa-solid ${CHOICE_ICONS[computerChoice]} ${CHOICE_COLORS[computerChoice]}`;
+                    }
+
+                    const res = evaluateRound(playerChoice, computerChoice);
+                    displayResult(res.outcome, res.reason, playerChoice, computerChoice);
+
+                    isBattling = false;
+                }
+            }, 200);
+        }
+
+        function displayResult(outcome, reasonText, playerChoice, computerChoice) {
+            const resultBanner = document.getElementById('resultBanner');
+            const statusMsg = document.getElementById('statusMsg');
+            const currentStage = STAGES[currentStageIndex];
+            const pAvatar = PLAYER_AVATARS[selectedPlayerAvatarIdx];
+
+            if (outcome === 'win') {
+                let damage = 1;
+
+                if (hasRelic('double_strike') && currentStreak >= 1) {
+                    damage = 2;
+                }
+
+                if (bossHasShield) {
+                    bossHasShield = false;
+                    showToast('🛡️ BOSS 的護盾抵銷了本次打擊！', 'info');
+                } else {
+                    bossHp = Math.max(0, bossHp - damage);
+                }
+
+                totalWins++;
+                currentStreak++;
+                consecutiveLosses = 0;
+
+                let earnedCoins = 15 + (currentStreak * 3);
+                if (hasRelic('gold_rush')) earnedCoins *= 2;
+                coins += earnedCoins;
+
+                if (currentStreak > maxStreak) maxStreak = currentStreak;
+
+                resultBanner.className = 'absolute top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full font-black text-sm md:text-xl shadow-xl transition-all duration-300 scale-100 opacity-100 bg-emerald-600 text-white';
+                resultBanner.innerHTML = `<i class="fa-solid fa-trophy"></i> ${pAvatar.name} 獲勝！(造成 ${damage} 點傷害, +${earnedCoins}金幣)`;
+                if (statusMsg) statusMsg.textContent = `${pAvatar.name}: 「${pAvatar.quote}」 (${reasonText})`;
+
+                audio.playWin();
+                triggerConfetti();
+
+            } else if (outcome === 'lose') {
+                let bossDamage = 1;
+
+                if (currentStage.mechanic === 'boss_rage' && Math.random() < 0.4) {
+                    bossDamage = 2;
+                }
+
+                if (hasRelic('aegis_shield') && !aegisShieldUsedThisStage) {
+                    aegisShieldUsedThisStage = true;
+                    bossDamage = 0;
+                    showToast('🛡️ 【聖光護盾】為你免疫了本次失敗傷害！', 'success');
+                } else {
+                    playerHp = Math.max(0, playerHp - bossDamage);
+                }
+
+                totalLosses++;
+                currentStreak = 0;
+                consecutiveLosses++;
+
+                resultBanner.className = 'absolute top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full font-black text-sm md:text-xl shadow-xl transition-all duration-300 scale-100 opacity-100 bg-rose-600 text-white';
+                resultBanner.innerHTML = bossDamage > 1 ? 
+                    `<i class="fa-solid fa-bolt"></i> 狂暴打擊！扣除 2 點血量！` : 
+                    `<i class="fa-solid fa-skull"></i> 關主獲勝！扣除 ${bossDamage} 點血量！`;
+                if (statusMsg) statusMsg.textContent = reasonText;
+
+                audio.playLose();
+
+                if (consecutiveLosses >= 3) {
+                    penaltyEndTime = Date.now() + 15 * 60 * 1000;
+                    saveCurrencies();
+                    setTimeout(checkPenaltyState, 1000);
+                }
+
+            } else {
+                resultBanner.className = 'absolute top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full font-black text-sm md:text-xl shadow-xl transition-all duration-300 scale-100 opacity-100 bg-amber-600 text-white';
+                resultBanner.innerHTML = `<i class="fa-solid fa-handshake"></i> 雙方平手！`;
+                if (statusMsg) statusMsg.textContent = reasonText;
+                audio.playDraw();
+            }
+
+            saveCurrencies();
+            updateScoresUI();
+
+            if (bossHp <= 0) {
+                coins += 100;
+                roses += 2;
+                saveCurrencies();
+                setTimeout(showStageClearModal, 800);
+            } else if (playerHp <= 0) {
+                setTimeout(showStageFailModal, 800);
+            } else {
+                setTimeout(prepareStageRoundMechanics, 800);
+            }
+        }
+
+        /* --- STREAMING_CHUNK:Updating Scores Display & UI Helpers... --- */
+        function updateScoresUI() {
+            const playerHpPct = Math.max(0, (playerHp / playerMaxHp) * 100);
+            document.getElementById('playerHpText').textContent = `${playerHp} / ${playerMaxHp}`;
+            document.getElementById('playerHpBar').style.width = `${playerHpPct}%`;
+
+            const bossHpPct = Math.max(0, (bossHp / bossMaxHp) * 100);
+            document.getElementById('bossHpText').textContent = `${bossHp} / ${bossMaxHp}`;
+            document.getElementById('bossHpBar').style.width = `${bossHpPct}%`;
+
+            const shieldBadge = document.getElementById('bossShieldBadge');
+            if (bossHasShield) {
+                shieldBadge.classList.remove('hidden');
+                shieldBadge.classList.add('flex');
+            } else {
+                shieldBadge.classList.add('hidden');
+                shieldBadge.classList.remove('flex');
+            }
+
+            const phaseText = document.getElementById('bossPhaseText');
+            if (STAGES[currentStageIndex].mechanic === 'ultimate_boss') {
+                if (bossHp > 7) phaseText.textContent = '階段: Phase 1 (標準)';
+                else if (bossHp > 3) phaseText.textContent = '階段: Phase 2 (逆轉克制)';
+                else phaseText.textContent = '階段: Phase 3 (狂暴混亂)';
+            } else {
+                phaseText.textContent = `守護者血量: ${bossHp}`;
+            }
+
+            document.getElementById('totalWinsText').textContent = totalWins;
+            document.getElementById('totalLossesText').textContent = totalLosses;
+            document.getElementById('currentStreak').textContent = currentStreak;
+            document.getElementById('maxStreak').textContent = maxStreak;
+        }
+
+        function resetRoundVisuals() {
+            document.getElementById('playerHandIcon').className = 'fa-solid fa-hand-back-fist text-blue-400';
+            document.getElementById('computerHandIcon').className = 'fa-solid fa-hand-back-fist text-rose-400';
+            document.getElementById('resultBanner').classList.add('scale-0', 'opacity-0');
+        }
+
+        function hasRelic(relicId) {
+            return activeRelics.some(r => r.id === relicId);
+        }
+
+        /* --- STREAMING_CHUNK:Handling Penalty Timer & Lockout System... --- */
+        function checkPenaltyState() {
+            const now = Date.now();
+            const penaltyModal = document.getElementById('penaltyModal');
+
+            if (penaltyEndTime > now) {
+                if (penaltyModal) penaltyModal.classList.remove('opacity-0', 'pointer-events-none');
+                startPenaltyTimer();
+                return true;
+            } else {
+                penaltyEndTime = 0;
+                if (penaltyModal) penaltyModal.classList.add('opacity-0', 'pointer-events-none');
+                if (penaltyTimerInterval) clearInterval(penaltyTimerInterval);
+                return false;
+            }
+        }
+
+        function startPenaltyTimer() {
+            if (penaltyTimerInterval) clearInterval(penaltyTimerInterval);
+            const timerText = document.getElementById('penaltyTimerText');
+
+            const updateTimer = () => {
+                const remainingSecs = Math.max(0, Math.floor((penaltyEndTime - Date.now()) / 1000));
+                const mins = Math.floor(remainingSecs / 60).toString().padStart(2, '0');
+                const secs = (remainingSecs % 60).toString().padStart(2, '0');
+                if (timerText) timerText.textContent = `${mins}:${secs}`;
+
+                if (remainingSecs <= 0) {
+                    clearInterval(penaltyTimerInterval);
+                    consecutiveLosses = 0;
+                    penaltyEndTime = 0;
+                    saveCurrencies();
+                    checkPenaltyState();
+                }
+            };
+            updateTimer();
+            penaltyTimerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function clearPenalty() {
+            penaltyEndTime = 0;
+            consecutiveLosses = 0;
+            saveCurrencies();
+            checkPenaltyState();
+            audio.playWin();
+        }
+
+        /* --- STREAMING_CHUNK:Rendering Perk Modals, Map Stepper & Active Relics... --- */
+        function showPerkSelectionModal() {
+            const modal = document.getElementById('perkModal');
+            const container = document.getElementById('perkOptionsContainer');
+            if (!container) return;
+
+            const shuffled = [...ALL_PERKS_CATALOG].sort(() => Math.random() - 0.5).slice(0, 3);
+
+            container.innerHTML = shuffled.map(perk => `
+                <div class="perk-card glass-panel p-4 rounded-2xl border-2 border-slate-700 hover:border-amber-400 cursor-pointer transition-all flex flex-col items-center gap-2 group" data-id="${perk.id}">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/10 flex items-center justify-center text-2xl ${perk.color} group-hover:scale-110 transition-transform">
+                        <i class="fa-solid ${perk.icon}"></i>
+                    </div>
+                    <span class="text-sm font-bold text-slate-100">${perk.name}</span>
+                    <p class="text-[10px] text-slate-400 text-center">${perk.desc}</p>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.perk-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const id = card.dataset.id;
+                    const relic = ALL_PERKS_CATALOG.find(r => r.id === id);
+                    if (relic && !hasRelic(id)) {
+                        activeRelics.push(relic);
+                        showToast(`✨ 獲得天賦秘寶：【${relic.name}】！`, 'success');
+                        updateCurrencyUI();
+                    }
+                    modal.classList.add('opacity-0', 'pointer-events-none');
+                    const nextIdx = (currentStageIndex + 1) % STAGES.length;
+                    loadStage(nextIdx);
+                });
+            });
+
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function renderMapModal() {
+            const list = document.getElementById('mapStageList');
+            if (!list) return;
+
+            list.innerHTML = STAGES.map((s, idx) => `
+                <div class="glass-panel p-3 rounded-2xl border ${idx === currentStageIndex ? 'border-amber-500 bg-amber-500/10' : 'border-slate-800'} flex justify-between items-center">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-rose-400 text-lg">
+                            <i class="fa-solid ${s.bossIcon}"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-100">${s.title}</div>
+                            <div class="text-[10px] text-slate-400">特性：${s.trait} (血量: ${s.bossHp})</div>
+                        </div>
+                    </div>
+                    <button class="select-stage-btn px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl" data-idx="${idx}">
+                        ${idx === currentStageIndex ? '當前關卡' : '挑戰關卡'}
+                    </button>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.select-stage-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = parseInt(btn.dataset.idx);
+                    loadStage(idx);
+                    document.getElementById('mapModal')?.classList.add('opacity-0', 'pointer-events-none');
+                });
+            });
+        }
+
+        function renderActiveRelicsModal() {
+            const container = document.getElementById('activeRelicsList');
+            if (!container) return;
+
+            if (activeRelics.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-4">尚未獲得任何闖關天賦，通關關卡可獲得！</div>`;
+                return;
+            }
+
+            container.innerHTML = activeRelics.map(r => `
+                <div class="glass-panel p-3 rounded-2xl border border-amber-500/30 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-xl ${r.color}">
+                        <i class="fa-solid ${r.icon}"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-slate-200">${r.name}</div>
+                        <div class="text-[10px] text-slate-400">${r.desc}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /* --- STREAMING_CHUNK:Configuring Avatars Selector and Event Listeners... --- */
+        function initAvatarsModal() {
+            const playerGrid = document.getElementById('playerAvatarGrid');
+            if (!playerGrid) return;
+
+            playerGrid.innerHTML = PLAYER_AVATARS.map((av, idx) => `
+                <div class="avatar-card player-avatar-card cursor-pointer glass-panel p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${idx === selectedPlayerAvatarIdx ? 'border-blue-500 bg-blue-500/20' : 'border-slate-800'}" data-idx="${idx}">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-tr ${av.color} flex items-center justify-center text-white text-xl shadow">
+                        <i class="fa-solid ${av.icon}"></i>
+                    </div>
+                    <span class="text-xs font-bold text-slate-200">${av.name}</span>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.player-avatar-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.player-avatar-card').forEach(c => c.classList.remove('border-blue-500', 'bg-blue-500/20'));
+                    card.classList.add('border-blue-500', 'bg-blue-500/20');
+                    selectedPlayerAvatarIdx = parseInt(card.dataset.idx);
+                    audio.playClick();
+                });
+            });
+        }
+
+        function applySelectedAvatars() {
+            const pAv = PLAYER_AVATARS[selectedPlayerAvatarIdx];
+            document.getElementById('playerAvatarName').textContent = pAv.name;
+            document.getElementById('playerAvatarIcon').className = `fa-solid ${pAv.icon} text-blue-400`;
+            document.getElementById('playerStageAvatarTitle').textContent = pAv.name;
+            document.getElementById('playerStageAvatarIcon').className = `fa-solid ${pAv.icon}`;
+        }
+
+        function showStageClearModal() {
+            const modal = document.getElementById('stageClearModal');
+            document.getElementById('stageClearTitle').textContent = `🎉 成功突破 STAGE ${currentStageIndex + 1}！`;
+            if (modal) modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function showStageFailModal() {
+            const modal = document.getElementById('stageFailModal');
+            if (modal) modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function initEventListeners() {
+            document.querySelectorAll('.choice-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    audio.playClick();
+                    playRound(btn.dataset.choice);
+                });
+            });
+
+            // Map Modal
+            const mapModal = document.getElementById('mapModal');
+            document.getElementById('openMapModalBtn')?.addEventListener('click', () => {
+                renderMapModal();
+                mapModal?.classList.remove('opacity-0', 'pointer-events-none');
+            });
+            document.getElementById('closeMapModalBtn')?.addEventListener('click', () => {
+                mapModal?.classList.add('opacity-0', 'pointer-events-none');
+            });
+
+            // Relics Modal
+            const relicsModal = document.getElementById('relicsModal');
+            document.getElementById('openRelicsModalBtn')?.addEventListener('click', () => {
+                renderActiveRelicsModal();
+                relicsModal?.classList.remove('opacity-0', 'pointer-events-none');
+            });
+            document.getElementById('closeRelicsModalBtn')?.addEventListener('click', () => {
+                relicsModal?.classList.add('opacity-0', 'pointer-events-none');
+            });
+
+            // Avatars Modal
+            const avatarModal = document.getElementById('avatarModal');
+            document.getElementById('openAvatarModalBtn')?.addEventListener('click', () => avatarModal?.classList.remove('opacity-0', 'pointer-events-none'));
+            document.getElementById('closeAvatarModalBtn')?.addEventListener('click', () => avatarModal?.classList.add('opacity-0', 'pointer-events-none'));
+            document.getElementById('saveAvatarBtn')?.addEventListener('click', () => {
+                applySelectedAvatars();
+                avatarModal?.classList.add('opacity-0', 'pointer-events-none');
+            });
+
+            // Shop Modal
+            const shopModal = document.getElementById('shopModal');
+            document.getElementById('openShopModalBtn')?.addEventListener('click', () => shopModal?.classList.remove('opacity-0', 'pointer-events-none'));
+            document.getElementById('closeShopModalBtn')?.addEventListener('click', () => shopModal?.classList.add('opacity-0', 'pointer-events-none'));
+
+            document.getElementById('claimDailyBonusBtn')?.addEventListener('click', () => {
+                coins += 50;
+                saveCurrencies();
+                showToast('已領取 50 金幣補給！', 'success');
+            });
+
+            document.getElementById('buyRoseWithCoinsBtn')?.addEventListener('click', () => {
+                if (coins >= 100) {
+                    coins -= 100;
+                    roses += 1;
+                    saveCurrencies();
+                    showToast('已成功購買 1 朵玫瑰花！', 'success');
+                } else showToast('金幣不足 100 幣！', 'error');
+            });
+
+            // Next Stage -> Trigger Perk Pick
+            document.getElementById('nextStageBtn')?.addEventListener('click', () => {
+                document.getElementById('stageClearModal')?.classList.add('opacity-0', 'pointer-events-none');
+                showPerkSelectionModal();
+            });
+
+            document.getElementById('retryStageBtn')?.addEventListener('click', () => {
+                document.getElementById('stageFailModal')?.classList.add('opacity-0', 'pointer-events-none');
+                loadStage(currentStageIndex);
+            });
+
+            // Clear Penalties
+            document.getElementById('clearPenaltyWithCoinsBtn')?.addEventListener('click', () => {
+                if (coins >= 100) {
+                    coins -= 100;
+                    clearPenalty();
+                    showToast('已使用 100 金幣解除冷卻！', 'success');
+                } else showToast('金幣不足 100 幣！', 'error');
+            });
+
+            document.getElementById('clearPenaltyWithRosesBtn')?.addEventListener('click', () => {
+                if (roses >= 2) {
+                    roses -= 2;
+                    clearPenalty();
+                    showToast('已使用 2 朵玫瑰花解除冷卻！', 'success');
+                } else showToast('玫瑰花不足 2 朵！', 'error');
+            });
+
+            // Reset Stats
+            const confirmResetModal = document.getElementById('confirmResetModal');
+            document.getElementById('resetStatsBtn')?.addEventListener('click', () => confirmResetModal?.classList.remove('opacity-0', 'pointer-events-none'));
+            document.getElementById('cancelResetBtn')?.addEventListener('click', () => confirmResetModal?.classList.add('opacity-0', 'pointer-events-none'));
+            document.getElementById('confirmResetBtn')?.addEventListener('click', () => {
+                confirmResetModal?.classList.add('opacity-0', 'pointer-events-none');
+                localStorage.clear();
+                coins = 50; roses = 0; totalWins = 0; totalLosses = 0;
+                currentStreak = 0; maxStreak = 0; consecutiveLosses = 0; penaltyEndTime = 0;
+                activeRelics = [];
+                saveCurrencies();
+                loadStage(0);
+                showToast('已重置所有生涯成績與天賦進度！', 'info');
+            });
+
+            // Sound Toggle
+            document.getElementById('soundToggleBtn')?.addEventListener('click', () => {
+                audio.enabled = !audio.enabled;
+                const icon = document.getElementById('soundIcon');
+                if (icon) icon.className = audio.enabled ? 'fa-solid fa-volume-high text-emerald-400' : 'fa-solid fa-volume-xmark text-slate-500';
+            });
+        }
+
+        /* --- STREAMING_CHUNK:Particle Canvas Confetti Animation Loop... --- */
+        let particles = [];
+        function initParticleCanvas() {
+            const canvas = document.getElementById('particleCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            function loop() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles = particles.filter(p => p.alpha > 0);
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.15;
+                    p.alpha -= 0.015;
+
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+                requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        function triggerConfetti() {
+            const colors = ['#f43f5e', '#3b82f6', '#eab308', '#10b981', '#a855f7'];
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: (Math.random() - 0.8) * 12,
+                    size: Math.random() * 6 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1
+                });
+            }
+        }
+
+        /* --- STREAMING_CHUNK:Bootstrapping Application on DOM Load... --- */
+        window.addEventListener('DOMContentLoaded', () => {
+            initAvatarsModal();
+            initEventListeners();
+            initParticleCanvas();
+            loadStage(0);
+        });
+    </script>
+</body>
+</html>
